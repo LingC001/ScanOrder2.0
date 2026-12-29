@@ -33,7 +33,7 @@
         "scripts/harness/settings.json",
         "scripts/harness/workspace.mjs"
       ],
-      "reviewedDigest": "ae207fe74dd25d2dd30923c7bcff1e5058a161058d3471a2659f8dd1263b861b"
+      "reviewedDigest": "4ecf4fe664b8b54ebe386713e2636b79ed81c247538e3242fc85c8bbf84c837b"
     },
     "docs/PRODUCT_SENSE.md": {
       "sources": [
@@ -105,7 +105,7 @@
         "docs/PLANS.md",
         "docs/QUALITY_SCORE.md"
       ],
-      "reviewedDigest": "63f51e730d812289ddeafb361cf94c0b18652966ce61a7b528631d500d785a82"
+      "reviewedDigest": "8e823c2c8f050bbb2bc7a43c849bf34f9f0510f42b38e5096a45f81118c89add"
     },
     "docs/references/design-system-reference-llms.txt": {
       "sources": [
@@ -122,7 +122,7 @@
         "apps/web/package.json",
         "scripts/harness/settings.json"
       ],
-      "reviewedDigest": "a8b570c6f94a22d0b9452d7e648166fb72dd10600bec0dc327b2dab0b0b5ce9e"
+      "reviewedDigest": "652a8c6d0490d38928d32ae145f2fa2c5772b725623ba7ef89248d51f0cc714f"
     },
     "docs/开发指南.md": {
       "sources": [

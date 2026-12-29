@@ -41,7 +41,7 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 pnpm db:local
 ```
 
-**Docker Compose**。启动 Docker 后，先把 `.env` 的 `DATABASE_URL` 端口改为 `5433`，再运行以下命令，等待数据库就绪。
+**Docker Compose**。启动 Docker 后，先把 `.env` 的 `DATABASE_URL` 端口改为 `5433`，再运行以下命令，等待数据库就绪（后续直接运行 `pnpm dev` 时也会自动检测并按需执行 `docker compose up -d --wait` 拉起数据库）。
 
 ```powershell
 pnpm db:up
@@ -63,7 +63,7 @@ pnpm data:import --file examples/foods.json --images-dir examples/images --dry-r
 pnpm data:import --file examples/foods.json --images-dir examples/images
 ```
 
-启动前端和后端。
+启动前端和后端。若 `.env` 的 `DATABASE_URL` 指向 `127.0.0.1:5433`（或 `localhost:5433`）且数据库尚未启动，`pnpm dev` 会自动执行 `docker compose up -d --wait` 拉起数据库；若使用 `5432` 本地嵌入式数据库，请先另开终端运行 `pnpm db:local`。
 
 ```powershell
 pnpm dev
