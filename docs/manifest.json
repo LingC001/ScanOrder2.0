@@ -20,7 +20,7 @@
         "apps/web/src/pages/admin/AdminCategories.tsx",
         "apps/web/src/pages/admin/AdminOrders.tsx"
       ],
-      "reviewedDigest": "4fb5fd455e5111d757c25379d981681f64f899caa7ca4cf66e2631bf21b859f9"
+      "reviewedDigest": "3e1dff7c131a4253ca766451688078053c19cf41da675c6fdc914409ff547bba"
     },
     "docs/PLANS.md": {
       "sources": [
@@ -41,7 +41,7 @@
         "apps/web/src/App.tsx",
         "apps/web/src/pages/admin/AdminApp.tsx"
       ],
-      "reviewedDigest": "5d00efe2177905cb2adaafaadf7473169ce1753cbed0f06b14e11068a85e2237"
+      "reviewedDigest": "e40ef0e6e4204115c7af72ca2fd3416e8d4339e489aa3f8d607490eea60fff1b"
     },
     "docs/QUALITY_SCORE.md": {
       "sources": [
@@ -53,7 +53,7 @@
         "scripts/harness/settings.json",
         "tests/e2e/ordering.spec.ts"
       ],
-      "reviewedDigest": "4a2876f9994a5cb55fe29938ff59e1248ff5339b3a06a79f8a15e195fedcce1e"
+      "reviewedDigest": "d28b8c4636187d38359dde1f5ba91b1488a011f7f2bdfe6c6a7fafc74362e2ea"
     },
     "docs/RELIABILITY.md": {
       "sources": [
@@ -70,7 +70,7 @@
         "scripts/with-postgres.mjs",
         "playwright.config.ts"
       ],
-      "reviewedDigest": "2f5bfa8f57d7bfe640d72f731f62d4ee372cd15eca99e9e9739e05e5d8493893"
+      "reviewedDigest": "b78e349417aab6a46aa8f0c131923e0b410203672e7bb9f0bed3314dcb34934b"
     },
     "docs/SECURITY.md": {
       "sources": [
@@ -105,7 +105,7 @@
         "docs/PLANS.md",
         "docs/QUALITY_SCORE.md"
       ],
-      "reviewedDigest": "8e823c2c8f050bbb2bc7a43c849bf34f9f0510f42b38e5096a45f81118c89add"
+      "reviewedDigest": "02b9276e0d8dcf1a5ae2c0a783441c73e1b87aea2cce1f1d773e8027a1900fda"
     },
     "docs/references/design-system-reference-llms.txt": {
       "sources": [
@@ -136,7 +136,7 @@
         "packages/contracts/package.json",
         "packages/contracts/src/index.ts"
       ],
-      "reviewedDigest": "dc66ea9f54bfb78af43109c6e991980fa8cc3eb1940b03525273f29605671a79"
+      "reviewedDigest": "56867ab22781c6f98a4dc6f1ed85716d1b0a1130bbdbc54b6f2e7947f9a291d2"
     }
   }
 }

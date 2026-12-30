@@ -125,6 +125,26 @@ export interface UpdateOrderStatusInput {
   status: Exclude<OrderStatus, 'pending'>;
 }
 
+export type ApiErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'BAD_REQUEST'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'TOO_MANY_REQUESTS'
+  | 'INTERNAL_ERROR';
+
+export interface ApiErrorResponse {
+  statusCode: number;
+  code: ApiErrorCode;
+  message: string;
+  details?: string[];
+  requestId: string;
+  timestamp: string;
+}
+
 export function formatMoney(cents: number): string {
   return (cents / 100).toFixed(2);
 }

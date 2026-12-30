@@ -24,6 +24,7 @@ import {
   orderInput as makeOrderInput,
   request as sendRequest,
 } from './integration-helpers.js';
+import { assertErrorContract, registerErrorContractTests } from './error-contract.integration.js';
 import { registerLifecycleTests } from './lifecycle.integration.js';
 import { registerMigrationRollbackTest } from './migration.integration.js';
 
@@ -37,6 +38,11 @@ let adminCookie: string;
 const config = getConfig();
 registerLifecycleTests(config);
 registerMigrationRollbackTest({ getSource: () => source, getConfig: () => config });
+registerErrorContractTests({
+  getBase: () => base,
+  getCustomerCookie: () => customerCookie,
+  getAdminCookie: () => adminCookie,
+});
 const legacyFoodId = '11111111-1111-4111-8111-111111111111';
 const legacyOrderId = '22222222-2222-4222-8222-222222222222';
 
@@ -400,10 +406,9 @@ test('拒绝下架菜品下单、篡改总价和失败明细事务', async () =>
      CREATE TRIGGER reject_order_item BEFORE INSERT ON order_items FOR EACH ROW EXECUTE FUNCTION reject_order_item();`,
   );
   try {
-    assert.equal(
-      (await jsonRequest('/orders', customerCookie, 'POST', orderInput(foods[0]!.id))).status,
-      500,
-    );
+    const failed = await jsonRequest('/orders', customerCookie, 'POST', orderInput(foods[0]!.id));
+    const failedBody = await assertErrorContract(failed, 500, 'INTERNAL_ERROR');
+    assert.equal(JSON.stringify(failedBody).includes('测试明细写入失败'), false);
   } finally {
     await source.query(
       'DROP TRIGGER reject_order_item ON order_items; DROP FUNCTION reject_order_item();',
@@ -469,13 +474,9 @@ test('连续错误密码达到阈值后暂时拒绝正确密码', async () => {
     });
     assert.equal(response.status, 401);
   }
-  assert.equal(
-    (
-      await jsonRequest('/auth/merchant/login', '', 'POST', {
-        username: config.adminUsername,
-        password: 'scanorder-admin',
-      })
-    ).status,
-    429,
-  );
+  const limited = await jsonRequest('/auth/merchant/login', '', 'POST', {
+    username: config.adminUsername,
+    password: 'scanorder-admin',
+  });
+  await assertErrorContract(limited, 429, 'TOO_MANY_REQUESTS');
 });

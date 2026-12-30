@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { mkdir } from 'node:fs/promises';
 import type { DataSource } from 'typeorm';
 import { AppModule } from './app.module.js';
+import { requestIdMiddleware } from './common/request-id.middleware.js';
 import { getConfig } from './config/index.js';
 import type { AppConfig } from './config/index.js';
 import { createDataSource } from './database/data-source.js';
@@ -61,6 +62,7 @@ export async function createApplication(
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
     );
+    app.use(requestIdMiddleware);
     app.useStaticAssets(config.uploadDir, { prefix: '/images/', dotfiles: 'deny', index: false });
     if (process.env.HARNESS_INSTANCE_ID) app.use(harnessHttp(source));
     await app.init();

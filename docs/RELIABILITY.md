@@ -2,7 +2,7 @@
 
 订单及明细在同一数据库事务内保存，后续菜单变化不改变订单快照；商家状态更新会锁定订单行，避免并发覆盖。登录会话保存在数据库中，过期或注销后不能继续访问。表结构由显式迁移维护，关闭自动同步。开发数据与测试数据必须分离，数据库和上传目录均需持久化备份。
 
-Harness 模式提供存活和数据库就绪接口。指标支持阈值断言，首次实测建立性能基线；当前尚未建立生产 SLO 和恢复时间目标。
+Harness 模式提供存活和数据库就绪接口。所有运行模式都会通过响应头 `x-request-id` 透传或生成请求标识；全局异常过滤器统一返回 `{ statusCode, code, message, details?, requestId, timestamp }`，并对 `500` 未知异常对外脱敏、经 `JsonLogger` 脱敏记录。指标支持阈值断言，首次实测建立性能基线；当前尚未建立生产 SLO 和恢复时间目标。
 
 现有 Docker 开发端口为 5433，本地嵌入式 PostgreSQL 默认 5432，应按实际启动方式设置连接；隔离环境使用动态端口。
 
@@ -33,4 +33,4 @@ pnpm harness:query traces demo
 
 CI 基础验证覆盖 Windows 与 Ubuntu，数据库文档校验、数据库集成、浏览器和观测回归在 Ubuntu 运行。每个作业保存自己的日志和结果，「Harness 合入检查」汇总实际结论。
 
-依据包括 `apps/api/src/orders/orders.service.ts`、`apps/api/src/app.ts`、`compose.yaml`、`scripts/harness/runtime.mjs`、`scripts/harness/observe.mjs`、`scripts/harness/runtime-worker.mjs`、`scripts/harness/runtime-cleanup.mjs`、`scripts/harness/generate-docs.mjs`、`scripts/postgres.mjs`、`scripts/with-postgres.mjs` 和 `playwright.config.ts`。
+依据包括 `apps/api/src/orders/orders.service.ts`、`apps/api/src/app.ts`、`apps/api/src/common/request-id.middleware.ts`、`apps/api/src/common/all-exceptions.filter.ts`、`compose.yaml`、`scripts/harness/runtime.mjs`、`scripts/harness/observe.mjs`、`scripts/harness/runtime-worker.mjs`、`scripts/harness/runtime-cleanup.mjs`、`scripts/harness/generate-docs.mjs`、`scripts/postgres.mjs`、`scripts/with-postgres.mjs` 和 `playwright.config.ts`。

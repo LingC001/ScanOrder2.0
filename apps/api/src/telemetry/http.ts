@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { DataSource } from 'typeorm';
 import {
@@ -10,6 +9,11 @@ import {
   trace,
   isSpanContextValid,
 } from '@opentelemetry/api';
+import {
+  REQUEST_ID_PATTERN,
+  resolveRequestId,
+  type RequestWithId,
+} from '../common/request-id.middleware.js';
 import { JsonLogger } from './logger.js';
 
 const logger = new JsonLogger('HTTP');
@@ -19,11 +23,12 @@ const duration = meter.createHistogram('scanorder_http_duration', { unit: 's' })
 
 export function harnessHttp(source: DataSource) {
   return (request: Request, response: Response, next: NextFunction): void => {
-    const supplied = request.headers['x-request-id'];
+    const req = request as RequestWithId;
     const requestId =
-      typeof supplied === 'string' && /^[a-z0-9_-]{1,64}$/i.test(supplied)
-        ? supplied
-        : randomUUID();
+      typeof req.requestId === 'string' && REQUEST_ID_PATTERN.test(req.requestId)
+        ? req.requestId
+        : resolveRequestId(request.headers['x-request-id']);
+    req.requestId = requestId;
     const path = request.path;
     const parent = propagation.extract(context.active(), request.headers);
     const span = trace
@@ -35,7 +40,7 @@ export function harnessHttp(source: DataSource) {
       );
     const active = trace.setSpan(parent, span);
     const start = performance.now();
-    response.setHeader('x-request-id', requestId);
+    if (!response.getHeader('x-request-id')) response.setHeader('x-request-id', requestId);
     const ids = span.spanContext();
     if (isSpanContextValid(ids))
       response.setHeader('traceparent', `00-${ids.traceId}-${ids.spanId}-01`);

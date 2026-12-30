@@ -1,5 +1,7 @@
 import type {
   AdminCategory,
+  ApiErrorCode,
+  ApiErrorResponse,
   AuthStatus,
   Category,
   CreateCategoryInput,
@@ -13,6 +15,36 @@ import type {
   UpdateOrderStatusInput,
 } from '@scanorder/contracts';
 
+export class ApiError extends Error {
+  readonly statusCode: number;
+  readonly code?: ApiErrorCode;
+  readonly details?: string[];
+  readonly requestId?: string;
+
+  constructor(
+    message: string,
+    options: {
+      statusCode: number;
+      code?: ApiErrorCode;
+      details?: string[];
+      requestId?: string;
+    },
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = options.statusCode;
+    this.code = options.code;
+    this.details = options.details;
+    this.requestId = options.requestId;
+  }
+}
+
+function stringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  return items.length > 0 ? items : undefined;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -23,14 +55,28 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = body && typeof body === 'object' && 'message' in body ? body.message : null;
-    throw new Error(
-      Array.isArray(message)
-        ? message.join('；')
-        : typeof message === 'string'
-          ? message
-          : '请求失败，请稍后重试',
-    );
+    const record = body && typeof body === 'object' ? (body as Partial<ApiErrorResponse>) : {};
+    const details = stringArray(record.details);
+    const legacyArray = stringArray(record.message);
+    const displayMessage = details
+      ? details.join('；')
+      : typeof record.message === 'string' && record.message.trim().length > 0
+        ? record.message
+        : legacyArray
+          ? legacyArray.join('；')
+          : '请求失败，请稍后重试';
+    const statusCode = typeof record.statusCode === 'number' ? record.statusCode : response.status;
+    const code = typeof record.code === 'string' ? record.code : undefined;
+    const requestId =
+      typeof record.requestId === 'string' && record.requestId.length > 0
+        ? record.requestId
+        : (response.headers.get('x-request-id') ?? undefined);
+    throw new ApiError(displayMessage, {
+      statusCode,
+      code,
+      details: details ?? legacyArray,
+      requestId,
+    });
   }
   return body as T;
 }

@@ -6,6 +6,25 @@ import { resolve } from 'node:path';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import type { Repository } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnauthorizedException,
+  type ArgumentsHost,
+} from '@nestjs/common';
+import type { ApiErrorResponse } from '@scanorder/contracts';
+import type { Response } from 'express';
+import { AllExceptionsFilter } from '../src/common/all-exceptions.filter.js';
+import {
+  REQUEST_ID_PATTERN,
+  requestIdMiddleware,
+  type RequestWithId,
+} from '../src/common/request-id.middleware.js';
 import { workspaceRoot } from '../src/config/index.js';
 import { CategoryEntity } from '../src/categories/entities/category.entity.js';
 import { CategoriesService } from '../src/categories/index.js';
@@ -176,4 +195,153 @@ test('导入图片按内容复用，并拒绝同名不同内容', async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+function createMockHttp(input: {
+  method?: string;
+  path?: string;
+  headers?: Record<string, string>;
+  requestId?: string;
+}) {
+  const responseHeaders = new Map<string, string>();
+  let statusCode = 200;
+  let jsonBody: unknown;
+  const request = {
+    method: input.method ?? 'POST',
+    path: input.path ?? '/api/orders',
+    headers: input.headers ?? {},
+    requestId: input.requestId,
+  } as RequestWithId;
+  const response = {
+    headersSent: false,
+    setHeader(name: string, value: string) {
+      responseHeaders.set(name.toLowerCase(), value);
+      return this;
+    },
+    getHeader(name: string) {
+      return responseHeaders.get(name.toLowerCase());
+    },
+    status(code: number) {
+      statusCode = code;
+      return this;
+    },
+    json(body: unknown) {
+      jsonBody = body;
+      (response as { headersSent: boolean }).headersSent = true;
+      return this;
+    },
+  } as unknown as Response;
+  const host = {
+    switchToHttp: () => ({
+      getRequest: () => request,
+      getResponse: () => response,
+    }),
+  } as unknown as ArgumentsHost;
+  return {
+    request,
+    response,
+    host,
+    getStatus: () => statusCode,
+    getHeader: (name: string) => responseHeaders.get(name.toLowerCase()),
+    getBody: () => jsonBody as ApiErrorResponse,
+  };
+}
+
+test('requestIdMiddleware 透传合法标识并重置缺失或非法标识', () => {
+  const valid = createMockHttp({ headers: { 'x-request-id': 'client-req_01' } });
+  let nextCalls = 0;
+  requestIdMiddleware(valid.request, valid.response, () => {
+    nextCalls += 1;
+  });
+  assert.equal(nextCalls, 1);
+  assert.equal(valid.request.requestId, 'client-req_01');
+  assert.equal(valid.getHeader('x-request-id'), 'client-req_01');
+
+  for (const headers of [{} as Record<string, string>, { 'x-request-id': 'bad id!' }]) {
+    const ctx = createMockHttp({ headers });
+    requestIdMiddleware(ctx.request, ctx.response, () => {});
+    assert.ok(ctx.request.requestId);
+    assert.match(ctx.request.requestId, REQUEST_ID_PATTERN);
+    assert.equal(ctx.getHeader('x-request-id'), ctx.request.requestId);
+  }
+});
+
+test('AllExceptionsFilter 统一映射参数校验与各类 HTTP 状态码', () => {
+  const filter = new AllExceptionsFilter();
+
+  const single = createMockHttp({ requestId: 'req-single' });
+  filter.catch(new BadRequestException(['数量至少为1']), single.host);
+  assert.equal(single.getStatus(), 400);
+  assert.equal(single.getBody().code, 'VALIDATION_ERROR');
+  assert.equal(single.getBody().message, '数量至少为1');
+  assert.deepEqual(single.getBody().details, ['数量至少为1']);
+  assert.equal(single.getBody().requestId, 'req-single');
+
+  const multi = createMockHttp({ requestId: 'req-multi' });
+  filter.catch(new BadRequestException(['数量至少为1', '桌号不能为空']), multi.host);
+  assert.equal(multi.getStatus(), 400);
+  assert.equal(multi.getBody().code, 'VALIDATION_ERROR');
+  assert.equal(multi.getBody().message, '请求参数校验失败');
+  assert.deepEqual(multi.getBody().details, ['数量至少为1', '桌号不能为空']);
+
+  const uuidErr = createMockHttp({ requestId: 'req-uuid' });
+  filter.catch(new BadRequestException('Validation failed (uuid v4 is expected)'), uuidErr.host);
+  assert.equal(uuidErr.getStatus(), 400);
+  assert.equal(uuidErr.getBody().code, 'VALIDATION_ERROR');
+  assert.equal('details' in uuidErr.getBody(), false);
+
+  const cases: Array<[Error | object, number, ApiErrorResponse['code']]> = [
+    [new UnauthorizedException('请先登录'), 401, 'UNAUTHORIZED'],
+    [new ForbiddenException('无权限'), 403, 'FORBIDDEN'],
+    [new NotFoundException('订单不存在'), 404, 'NOT_FOUND'],
+    [new ConflictException('状态冲突'), 409, 'CONFLICT'],
+    [new PayloadTooLargeException('文件过大'), 413, 'PAYLOAD_TOO_LARGE'],
+    [new HttpException('操作过于频繁', HttpStatus.TOO_MANY_REQUESTS), 429, 'TOO_MANY_REQUESTS'],
+    [{ name: 'MulterError', code: 'LIMIT_FILE_SIZE' }, 413, 'PAYLOAD_TOO_LARGE'],
+  ];
+  for (const [error, expectedStatus, expectedCode] of cases) {
+    const ctx = createMockHttp({ requestId: `req-${expectedStatus}` });
+    filter.catch(error, ctx.host);
+    assert.equal(ctx.getStatus(), expectedStatus);
+    assert.equal(ctx.getHeader('x-request-id'), `req-${expectedStatus}`);
+    assert.equal(ctx.getBody().statusCode, expectedStatus);
+    assert.equal(ctx.getBody().code, expectedCode);
+    assert.equal('details' in ctx.getBody(), false);
+    assert.equal(Number.isNaN(Date.parse(ctx.getBody().timestamp)), false);
+  }
+});
+
+test('AllExceptionsFilter 对未知异常脱敏响应并在日志中关联 requestId', () => {
+  const filter = new AllExceptionsFilter();
+  const ctx = createMockHttp({ requestId: 'req-secret-500', method: 'POST', path: '/api/orders' });
+  const written: string[] = [];
+  const originalWrite = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    written.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'));
+    return true;
+  }) as typeof process.stdout.write;
+  try {
+    filter.catch(
+      new Error('连接失败 postgresql://admin:supersecret@db:5432/scanorder 备注=秘密辣度'),
+      ctx.host,
+    );
+  } finally {
+    process.stdout.write = originalWrite;
+  }
+
+  assert.equal(ctx.getStatus(), 500);
+  const body = ctx.getBody();
+  assert.equal(body.code, 'INTERNAL_ERROR');
+  assert.equal(body.message, '服务暂时不可用，请稍后再试');
+  assert.equal(body.requestId, 'req-secret-500');
+  assert.equal(JSON.stringify(body).includes('supersecret'), false);
+  assert.equal(JSON.stringify(body).includes('stack'), false);
+
+  assert.equal(written.length, 1);
+  const log = JSON.parse(written[0]!) as Record<string, unknown>;
+  assert.equal(log.requestId, 'req-secret-500');
+  assert.equal(log.statusCode, 500);
+  assert.equal(log.code, 'INTERNAL_ERROR');
+  assert.equal(String(log.message).includes('supersecret'), false);
+  assert.equal(String(log.message).includes('[已脱敏]'), true);
 });
